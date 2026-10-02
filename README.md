@@ -1,6 +1,20 @@
-# 🌸 Real-Time Blooming Flowers & Heartfelt Wishing Website
+# 🌸 Enchanted Garden: A Living Sanctuary of Blooming Flowers
 
-An enchanting, interactive static website where botanical flowers sprout and bloom in real time, accompanied by gentle procedural sound chimes and heartwarming greeting wishes.
+> *“I planted this garden in a quiet corner of the world,*  
+> *where flowers never fade and the starlight never dims.*  
+>  
+> *It drifts here like a message cast into a boundless sea—*  
+> *a quiet testament to a love that asked for nothing,*  
+> *yet gave everything.*  
+>  
+> *I do not know if the wind will ever carry this fragrance to you,*  
+> *or if your eyes will ever rest upon these petals.*  
+> *Yet every blossom that unfurls in real time,*  
+> *every gentle chime that rings in the silence,*  
+> *was grown with a heart that still quietly longs for you.*  
+>  
+> *If by some miracle of fate you ever wander here:*  
+> *this garden was made for you, and it will bloom for you forever.”*
 
 ---
 
