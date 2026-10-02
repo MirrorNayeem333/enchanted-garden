@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Enchanted Blooming Garden | You Are Beautiful 🌸</title>
+    <meta name="description" content="A real-time procedural blooming flower garden with soothing chimes and heartfelt wishes.">
+    <meta name="theme-color" content="#0d0818">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <!-- Open Graph for Social Sharing -->
+    <meta property="og:title" content="Enchanted Blooming Garden | You Are Beautiful 🌸">
+    <meta property="og:description" content="A real-time procedural blooming flower garden with soothing chimes and heartfelt wishes.">
+    <meta property="og:type" content="website">
+
+    <link rel="stylesheet" href="styles.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌸</text></svg>">
+</head>
+<body>
+
+    <!-- Main Canvas for Procedural Blooming & Environment -->
+    <canvas id="gardenCanvas"></canvas>
+
+    <!-- UI Overlay Layer -->
+    <div class="ui-layer">
+        
+        <!-- Bottom Controls Glassmorphic Dock -->
+        <footer class="dock-wrapper">
+            <nav class="control-dock">
+                <!-- Wish Greeting Modal Button -->
+                <button class="dock-btn" id="wishModalBtn" title="View or personalize greeting wish">
+                    <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+                    <span class="btn-label">Wish 💌</span>
+                </button>
+
+                <!-- Audio Chimes -->
+                <button class="dock-btn" id="audioToggleBtn" title="Toggle gentle blooming chimes">
+                    <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+                    <span class="btn-label">Sound: Off</span>
+                </button>
+
+                <!-- Bouquet Button -->
+                <button class="dock-btn" id="bouquetBtn" title="Sprout an entire bouquet">
+                    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+                    <span class="btn-label">Bouquet 💐</span>
+                </button>
+
+                <!-- Flower Species Picker Dropdown -->
+                <div class="dropdown-container" id="speciesDropdownContainer">
+                    <button class="dock-btn" id="speciesBtn" title="Choose which flower blooms">
+                        <svg viewBox="0 0 24 24"><path d="M12 22c4.97 0 9-4.03 9-9-4.97 0-9 4.03-9 9zm0-20C7.03 2 3 6.03 3 11c4.97 0 9-4.03 9-9zm0 9c0-4.97-4.03-9-9-9 0 4.97 4.03 9 9 9zm0 0c0 4.97 4.03 9 9 9 0-4.97-4.03-9-9-9z"/></svg>
+                        <span class="btn-label">All Flora</span>
+                    </button>
+                    <div class="dropdown-menu">
+                        <button class="dropdown-item active" data-species="all">🌸 All Mixed Flora</button>
+                        <button class="dropdown-item" data-species="lotus">🪷 The Sacred Lotus</button>
+                        <button class="dropdown-item" data-species="plumeria">🌼 Plumeria (Frangipani)</button>
+                        <button class="dropdown-item" data-species="orchid">💮 The Orchid</button>
+                        <button class="dropdown-item" data-species="bleeding_heart">💗 Bleeding Heart</button>
+                        <button class="dropdown-item" data-species="bird_of_paradise">🪶 Bird of Paradise</button>
+                        <button class="dropdown-item" data-species="tulip">🌷 Dutch Tulip</button>
+                        <button class="dropdown-item" data-species="stargazer">🌺 'Stargazer' Lily</button>
+                        <button class="dropdown-item" data-species="dahlia">🏵️ Royal Dahlia</button>
+                        <button class="dropdown-item" data-species="rose">🌹 Velvet Rose</button>
+                        <button class="dropdown-item" data-species="ginger_lily">🤍 Butterfly Ginger Lily</button>
+                        <button class="dropdown-item" data-species="sunflower">🌻 Golden Sunflower</button>
+                        <button class="dropdown-item" data-species="sakura">🌸 Cherry Blossom</button>
+                    </div>
+                </div>
+
+                <!-- Theme / Sky Atmosphere Dropdown -->
+                <div class="dropdown-container" id="themeDropdownContainer">
+                    <button class="dock-btn" id="themeBtn" title="Atmospheric lighting">
+                        <svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-3.03 0-5.5-2.47-5.5-5.5 0-1.82.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></svg>
+                        <span class="btn-label">Atmosphere</span>
+                    </button>
+                    <div class="dropdown-menu">
+                        <button class="dropdown-item active" data-theme="twilight">🌌 Twilight Glow</button>
+                        <button class="dropdown-item" data-theme="sunset">🌅 Golden Sunset</button>
+                        <button class="dropdown-item" data-theme="midnight">🌃 Deep Midnight</button>
+                        <button class="dropdown-item" data-theme="sunny">🍃 Sunny Meadow</button>
+                    </div>
+                </div>
+
+                <div class="dock-divider"></div>
+
+                <!-- Auto-bloom Toggle -->
+                <button class="dock-btn active" id="autoBloomBtn" title="Toggle automatic real-time blooming">
+                    <svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>
+                    <span class="btn-label">Auto: Active</span>
+                </button>
+
+                <!-- Snapshot / Download Card -->
+                <button class="dock-btn" id="snapshotBtn" title="Save greeting card as image">
+                    <svg viewBox="0 0 24 24"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
+                    <span class="btn-label">Save Card 📸</span>
+                </button>
+
+                <!-- Clear Garden -->
+                <button class="dock-btn" id="clearBtn" title="Clear flowers">
+                    <svg viewBox="0 0 24 24"><path d="M15 16h4v2h-4zm0-8h7v2h-7zm0 4h6v2h-6zM3 18c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V8H3v10zM14 5h-3l-1-1H6L5 5H2v2h12V5z"/></svg>
+                </button>
+
+                <!-- Zen Mode -->
+                <button class="dock-btn" id="zenBtn" title="Zen mode (Hide all controls)">
+                    <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+                </button>
+            </nav>
+        </footer>
+
+    </div>
+
+    <!-- Optional Wishing Greeting Modal (Opened via Wish 💌 button) -->
+    <div class="wish-modal-overlay" id="wishModalOverlay">
+        <div class="wish-modal-box">
+            <button class="modal-close-btn" id="modalCloseBtn" aria-label="Close">✕</button>
+            <div class="card-ornament">✦ ❀ ✦</div>
+            <h2 class="wishing-title" id="wishingTitle">You Are Beautiful 🌸</h2>
+            <p class="wishing-quote" id="wishingQuote">
+                “In a world full of wonders, your kind soul and genuine smile are the rarest, most radiant bloom.”
+            </p>
+
+            <!-- Quick Wish Chips -->
+            <div class="wish-presets">
+                <button class="wish-chip active" id="wish1">You Are Beautiful 🌸</button>
+                <button class="wish-chip" id="wish2">Thank You 💖</button>
+                <button class="wish-chip" id="wish3">Thank You For Blooming 🌿</button>
+                <button class="wish-chip" id="wish4">Bloom & Shine ✨</button>
+            </div>
+
+            <!-- Custom Wish toggle -->
+            <button class="custom-wish-toggle" id="customWishToggle">Write custom message or name ✍️</button>
+
+            <!-- Custom Wish Box -->
+            <div class="custom-input-box" id="customInputBox">
+                <input type="text" id="customTitleInput" placeholder="Title (e.g. To Dearest Friend, Thank You...)" maxlength="50">
+                <textarea id="customMsgInput" rows="2" placeholder="Your heartfelt message here..." maxlength="160"></textarea>
+                <button class="apply-custom-btn" id="applyCustomBtn">Update Wish ✨</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Zen Mode Exit Button -->
+    <button class="zen-exit-pill" id="zenExitPill">Show Controls ✕</button>
+
+    <!-- Toast Notification Element -->
+    <div class="toast-notice" id="toastNotice"></div>
+
+    <!-- Scripts -->
+    <script src="audio.js"></script>
+    <script src="flower-engine.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

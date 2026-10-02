@@ -1,0 +1,316 @@
+/**
+ * Optimized Application Controller
+ */
+
+document.addEventListener('DOMContentLoaded', () => {
+    const canvas = document.getElementById('gardenCanvas');
+    const garden = new GardenEngine(canvas);
+
+    // DOM Controls
+    const wishModalBtn = document.getElementById('wishModalBtn');
+    const wishModalOverlay = document.getElementById('wishModalOverlay');
+    const modalCloseBtn = document.getElementById('modalCloseBtn');
+    const audioToggleBtn = document.getElementById('audioToggleBtn');
+    const autoBloomBtn = document.getElementById('autoBloomBtn');
+    const bouquetBtn = document.getElementById('bouquetBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const zenBtn = document.getElementById('zenBtn');
+    const zenExitPill = document.getElementById('zenExitPill');
+    const snapshotBtn = document.getElementById('snapshotBtn');
+
+    // Wishing card elements inside Modal
+    const wishingTitle = document.getElementById('wishingTitle');
+    const wishingQuote = document.getElementById('wishingQuote');
+    const wishChips = document.querySelectorAll('.wish-chip');
+    const customWishToggle = document.getElementById('customWishToggle');
+    const customInputBox = document.getElementById('customInputBox');
+    const customTitleInput = document.getElementById('customTitleInput');
+    const customMsgInput = document.getElementById('customMsgInput');
+    const applyCustomBtn = document.getElementById('applyCustomBtn');
+
+    // Dropdowns
+    const themeDropdownContainer = document.getElementById('themeDropdownContainer');
+    const themeBtn = document.getElementById('themeBtn');
+    const themeOptions = document.querySelectorAll('[data-theme]');
+
+    const speciesDropdownContainer = document.getElementById('speciesDropdownContainer');
+    const speciesBtn = document.getElementById('speciesBtn');
+    const speciesOptions = document.querySelectorAll('[data-species]');
+
+    const toastNotice = document.getElementById('toastNotice');
+
+    let currentSelectedSpecies = null; // null = random
+
+    // Preset Wishes
+    const WISH_PRESETS = [
+        {
+            title: 'You Are Beautiful 🌸',
+            quote: '“In a world full of wonders, your kind soul and genuine smile are the rarest, most radiant bloom.”'
+        },
+        {
+            title: 'Thank You For Being You 💖',
+            quote: '“Thank you for bringing gentle warmth, comfort, and unconditional light into my world.”'
+        },
+        {
+            title: 'Thank You For Blooming 🌿',
+            quote: '“Even through storms and quiet winters, you found the courage to bloom into something extraordinary.”'
+        },
+        {
+            title: 'Bloom & Shine Bright ✨',
+            quote: '“May every petal of your journey unfold with peace, happiness, and timeless grace.”'
+        }
+    ];
+
+    function showToast(message, duration = 2500) {
+        if (!toastNotice) return;
+        toastNotice.textContent = message;
+        toastNotice.classList.add('show');
+        setTimeout(() => {
+            toastNotice.classList.remove('show');
+        }, duration);
+    }
+
+    function setWish(title, quote) {
+        wishingTitle.style.opacity = '0';
+        wishingQuote.style.opacity = '0';
+        setTimeout(() => {
+            wishingTitle.textContent = title;
+            wishingQuote.textContent = quote;
+            wishingTitle.style.opacity = '1';
+            wishingQuote.style.opacity = '1';
+        }, 150);
+    }
+
+    // Modal open / close
+    wishModalBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        wishModalOverlay.classList.add('open');
+    });
+
+    modalCloseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        wishModalOverlay.classList.remove('open');
+    });
+
+    wishModalOverlay.addEventListener('click', (e) => {
+        if (e.target === wishModalOverlay) {
+            wishModalOverlay.classList.remove('open');
+        }
+    });
+
+    // Preset wish selector
+    wishChips.forEach((chip, index) => {
+        chip.addEventListener('click', (e) => {
+            e.stopPropagation();
+            wishChips.forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+
+            const preset = WISH_PRESETS[index];
+            if (preset) {
+                setWish(preset.title, preset.quote);
+            }
+        });
+    });
+
+    // Custom Wish Form
+    customWishToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        customInputBox.classList.toggle('open');
+        if (customInputBox.classList.contains('open')) {
+            customTitleInput.focus();
+        }
+    });
+
+    applyCustomBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const customTitle = customTitleInput.value.trim() || 'You Are Beautiful 🌸';
+        const customQuote = customMsgInput.value.trim() || 'Thank you for being such a wonderful part of this world.';
+
+        wishChips.forEach(c => c.classList.remove('active'));
+        setWish(customTitle, `“${customQuote.replace(/^["“]|["”]$/g, '')}”`);
+        customInputBox.classList.remove('open');
+        showToast('Greeting wish updated! 💌');
+    });
+
+    // Click Ripple
+    function createClickRipple(x, y) {
+        const ripple = document.createElement('div');
+        ripple.className = 'plant-ripple';
+        ripple.style.left = `${x}px`;
+        ripple.style.top = `${y}px`;
+        document.body.appendChild(ripple);
+        setTimeout(() => ripple.remove(), 600);
+    }
+
+    // Canvas click to plant flower
+    canvas.addEventListener('pointerdown', (e) => {
+        if (e.target !== canvas) return;
+        if (window.bloomAudio && window.bloomAudio.isEnabled && window.bloomAudio.ctx && window.bloomAudio.ctx.state === 'suspended') {
+            window.bloomAudio.ctx.resume();
+        }
+        createClickRipple(e.clientX, e.clientY);
+        garden.plantFlower(e.clientX, e.clientY, currentSelectedSpecies);
+    });
+
+    // Audio Toggle
+    audioToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const enabled = window.bloomAudio.toggle();
+        audioToggleBtn.classList.toggle('active', enabled);
+        audioToggleBtn.querySelector('.btn-label').textContent = enabled ? 'Sound: On' : 'Sound: Off';
+        showToast(enabled ? 'Garden chimes enabled 🎵' : 'Audio muted 🔇');
+    });
+
+    // Auto-bloom Toggle
+    autoBloomBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        garden.autoBloomActive = !garden.autoBloomActive;
+        autoBloomBtn.classList.toggle('active', garden.autoBloomActive);
+        autoBloomBtn.querySelector('.btn-label').textContent = garden.autoBloomActive ? 'Auto: Active' : 'Auto: Paused';
+        showToast(garden.autoBloomActive ? 'Auto-bloom resumed 🌸' : 'Auto-bloom paused. Tap anywhere to plant! 🌱');
+    });
+
+    // Bouquet Button - Fills the whole screen with an all-species bouquet
+    bouquetBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        garden.plantBouquet();
+        showToast('Filling the entire screen with a blooming meadow bouquet... 💐✨', 3500);
+    });
+
+    // Clear Garden Button
+    clearBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        garden.clearGarden();
+        showToast('Garden cleared 🍃');
+    });
+
+    // Zen Mode
+    zenBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.body.classList.add('zen-mode');
+        showToast('Zen Mode enabled. Click bottom-right to restore.', 3000);
+    });
+
+    zenExitPill.addEventListener('click', (e) => {
+        e.stopPropagation();
+        document.body.classList.remove('zen-mode');
+    });
+
+    // Escape Key
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            document.body.classList.remove('zen-mode');
+            wishModalOverlay.classList.remove('open');
+            themeDropdownContainer.classList.remove('open');
+            speciesDropdownContainer.classList.remove('open');
+        }
+    });
+
+    // Theme Atmosphere Dropdown
+    themeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        speciesDropdownContainer.classList.remove('open');
+        themeDropdownContainer.classList.toggle('open');
+    });
+
+    themeOptions.forEach(opt => {
+        opt.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const theme = opt.getAttribute('data-theme');
+            themeOptions.forEach(o => o.classList.remove('active'));
+            opt.classList.add('active');
+            garden.setTheme(theme);
+            themeDropdownContainer.classList.remove('open');
+            showToast(`Atmosphere: ${opt.textContent.trim()} 🌌`);
+        });
+    });
+
+    // Species Dropdown
+    speciesBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        themeDropdownContainer.classList.remove('open');
+        speciesDropdownContainer.classList.toggle('open');
+    });
+
+    speciesOptions.forEach(opt => {
+        opt.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const spec = opt.getAttribute('data-species');
+            speciesOptions.forEach(o => o.classList.remove('active'));
+            opt.classList.add('active');
+            currentSelectedSpecies = (spec === 'all') ? null : spec;
+            speciesBtn.querySelector('.btn-label').textContent = opt.textContent.trim();
+            speciesDropdownContainer.classList.remove('open');
+            showToast(`Next flora: ${opt.textContent.trim()} 🌺`);
+        });
+    });
+
+    document.addEventListener('click', () => {
+        themeDropdownContainer.classList.remove('open');
+        speciesDropdownContainer.classList.remove('open');
+    });
+
+    window.addEventListener('resize', () => {
+        garden.handleResize();
+    });
+
+    window.addEventListener('orientationchange', () => {
+        setTimeout(() => garden.handleResize(), 200);
+    });
+
+    // Snapshot Downloader
+    snapshotBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        exportGreetingCard(garden, wishingTitle.textContent, wishingQuote.textContent);
+    });
+
+    function exportGreetingCard(gardenInst, titleText, quoteText) {
+        showToast('Saving greeting card... 📸');
+
+        const exp = document.createElement('canvas');
+        const w = 1200;
+        const h = 800;
+        exp.width = w;
+        exp.height = h;
+        const ctx = exp.getContext('2d');
+
+        ctx.drawImage(gardenInst.canvas, 0, 0, w, h);
+
+        // Frame
+        ctx.strokeStyle = 'rgba(255, 215, 0, 0.7)';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(30, 30, w - 60, h - 60);
+
+        // Top Banner for wish
+        ctx.fillStyle = 'rgba(16, 10, 26, 0.75)';
+        ctx.roundRect((w - 800) / 2, 70, 800, 180, 18);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 182, 193, 0.4)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 40px "Playfair Display", Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(titleText, w / 2, 135);
+
+        ctx.fillStyle = '#ffd1dc';
+        ctx.font = 'italic 24px "Cormorant Garamond", Georgia, serif';
+        ctx.fillText(quoteText, w / 2, 195);
+
+        const link = document.createElement('a');
+        link.download = `flower-wishing-card-${Date.now()}.png`;
+        link.href = exp.toDataURL('image/png');
+        link.click();
+    }
+
+    // Initial garden launch: regular, peaceful natural bloom as before
+    setTimeout(() => {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        garden.plantFlower(w * 0.22, h * 0.64);
+        setTimeout(() => garden.plantFlower(w * 0.78, h * 0.60), 600);
+        setTimeout(() => garden.plantFlower(w * 0.42, h * 0.56), 1200);
+        setTimeout(() => garden.plantFlower(w * 0.60, h * 0.62), 1800);
+    }, 400);
+});

@@ -1,0 +1,547 @@
+/* ==========================================================================
+   Enchanted Blooming Garden - Optimized Stylesheet
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&family=Montserrat:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,700;1,400;1,600&display=swap');
+
+:root {
+    --font-heading: 'Playfair Display', serif;
+    --font-body: 'Cormorant Garamond', serif;
+    --font-ui: 'Montserrat', sans-serif;
+
+    --bg-glass: rgba(16, 12, 24, 0.75);
+    --border-glass: rgba(255, 255, 255, 0.15);
+    --border-glow: rgba(255, 182, 193, 0.35);
+
+    --text-primary: #fff8f8;
+    --text-secondary: #f3d2dc;
+    --text-muted: rgba(255, 240, 245, 0.75);
+
+    --accent-gold: #ffd166;
+    --accent-pink: #ff758f;
+    --accent-rose: #ff4d6d;
+    --shadow-soft: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #0d0818;
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    user-select: none;
+}
+
+#gardenCanvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    display: block;
+    cursor: crosshair;
+}
+
+/* UI Overlay Layer */
+.ui-layer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 10;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 24px 28px;
+    transition: opacity 0.4s ease;
+}
+
+body.zen-mode .ui-layer {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Zen exit pill button */
+.zen-exit-pill {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 20;
+    padding: 10px 18px;
+    border-radius: 30px;
+    background: rgba(20, 15, 30, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: var(--text-secondary);
+    font-family: var(--font-ui);
+    font-size: 0.82rem;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.3s ease;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+}
+
+body.zen-mode .zen-exit-pill {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.zen-exit-pill:hover {
+    background: rgba(40, 25, 60, 0.95);
+    border-color: var(--accent-pink);
+    transform: translateY(-2px);
+}
+
+/* Bottom Controls Dock */
+.dock-wrapper {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    pointer-events: none;
+}
+
+.control-dock {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    border-radius: 26px;
+    background: var(--bg-glass);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--shadow-soft);
+    animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.dock-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    font-size: 0.82rem;
+    font-weight: 500;
+    padding: 8px 14px;
+    border-radius: 18px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.dock-btn:hover {
+    background: rgba(255, 117, 143, 0.25);
+    border-color: var(--accent-pink);
+    transform: translateY(-2px);
+}
+
+.dock-btn.active {
+    background: linear-gradient(135deg, #ff758f, #ff4d6d);
+    border-color: #ffb3c1;
+    color: white;
+    box-shadow: 0 0 14px rgba(255, 77, 109, 0.4);
+}
+
+.dock-btn svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+}
+
+.dock-divider {
+    width: 1px;
+    height: 22px;
+    background: rgba(255, 255, 255, 0.18);
+    margin: 0 2px;
+}
+
+/* Dropdowns */
+.dropdown-container {
+    position: relative;
+}
+
+.dropdown-menu {
+    position: absolute;
+    bottom: calc(100% + 12px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(20, 15, 32, 0.96);
+    border: 1px solid var(--border-glass);
+    border-radius: 16px;
+    padding: 6px;
+    min-width: 170px;
+    box-shadow: var(--shadow-soft);
+    display: none;
+    flex-direction: column;
+    gap: 3px;
+    z-index: 50;
+    max-height: 280px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.dropdown-container.open .dropdown-menu {
+    display: flex;
+}
+
+.dropdown-item {
+    background: transparent;
+    border: none;
+    color: var(--text-secondary);
+    font-family: var(--font-ui);
+    font-size: 0.82rem;
+    padding: 8px 12px;
+    border-radius: 10px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dropdown-item:hover {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+}
+
+.dropdown-item.active {
+    background: rgba(255, 117, 143, 0.3);
+    color: #fff;
+    font-weight: 600;
+}
+
+/* Modal Popup for Greeting / Wish (Clean & Non-Intrusive) */
+.wish-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 80;
+    background: rgba(8, 5, 14, 0.6);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    animation: fadeIn 0.25s ease;
+}
+
+.wish-modal-overlay.open {
+    display: flex;
+}
+
+.wish-modal-box {
+    position: relative;
+    max-width: 540px;
+    width: 100%;
+    padding: 28px 30px 24px;
+    border-radius: 22px;
+    background: rgba(22, 16, 36, 0.95);
+    border: 1px solid var(--border-glass);
+    box-shadow: var(--shadow-soft), 0 0 30px rgba(255, 117, 143, 0.2);
+    text-align: center;
+    animation: scaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.modal-close-btn {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: var(--text-secondary);
+    border-radius: 50%;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.2s ease;
+}
+
+.modal-close-btn:hover {
+    background: rgba(255, 77, 109, 0.4);
+    color: #fff;
+}
+
+.card-ornament {
+    font-size: 1.15rem;
+    margin-bottom: 6px;
+    opacity: 0.85;
+    letter-spacing: 4px;
+}
+
+.wishing-title {
+    font-family: var(--font-heading);
+    font-size: 1.9rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: #ffffff;
+    margin-bottom: 8px;
+    transition: opacity 0.25s ease;
+}
+
+.wishing-quote {
+    font-family: var(--font-body);
+    font-size: 1.2rem;
+    font-style: italic;
+    line-height: 1.45;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+    transition: opacity 0.25s ease;
+}
+
+.wish-presets {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 7px;
+    margin-bottom: 12px;
+}
+
+.wish-chip {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: var(--text-primary);
+    font-family: var(--font-ui);
+    font-size: 0.76rem;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 18px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.wish-chip:hover {
+    background: rgba(255, 117, 143, 0.25);
+    border-color: var(--accent-pink);
+}
+
+.wish-chip.active {
+    background: linear-gradient(135deg, rgba(255, 107, 139, 0.45), rgba(255, 154, 162, 0.35));
+    border-color: #ff9aa2;
+    color: #ffffff;
+}
+
+.custom-wish-toggle {
+    background: transparent;
+    border: none;
+    color: var(--accent-gold);
+    font-family: var(--font-ui);
+    font-size: 0.74rem;
+    cursor: pointer;
+    text-decoration: underline;
+    opacity: 0.85;
+}
+
+.custom-wish-toggle:hover {
+    opacity: 1;
+}
+
+.custom-input-box {
+    margin-top: 10px;
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.custom-input-box.open {
+    display: flex;
+}
+
+.custom-input-box input,
+.custom-input-box textarea {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: rgba(10, 8, 18, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #fff;
+    font-family: var(--font-body);
+    font-size: 1rem;
+    outline: none;
+    resize: none;
+}
+
+.custom-input-box input:focus,
+.custom-input-box textarea:focus {
+    border-color: var(--accent-pink);
+}
+
+.apply-custom-btn {
+    align-self: flex-end;
+    padding: 6px 16px;
+    background: linear-gradient(135deg, var(--accent-rose), #ff85a1);
+    color: white;
+    border: none;
+    border-radius: 14px;
+    font-family: var(--font-ui);
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Touch Ripple on Click */
+.plant-ripple {
+    position: fixed;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 182, 193, 0.8) 0%, rgba(255, 182, 193, 0) 70%);
+    pointer-events: none;
+    z-index: 5;
+    transform: translate(-50%, -50%) scale(1);
+    animation: rippleExpand 0.6s ease-out forwards;
+}
+
+/* Toast Notice */
+.toast-notice {
+    position: fixed;
+    top: 20px;
+    right: 24px;
+    z-index: 100;
+    background: rgba(25, 18, 38, 0.9);
+    border: 1px solid var(--border-glow);
+    padding: 9px 16px;
+    border-radius: 12px;
+    color: #fff;
+    font-family: var(--font-ui);
+    font-size: 0.82rem;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+    opacity: 0;
+    transform: translateY(-8px);
+    transition: all 0.25s ease;
+    pointer-events: none;
+}
+
+.toast-notice.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes scaleIn {
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes rippleExpand {
+    0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.6); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(3.0); }
+}
+
+/* Mobile & Tablet Responsiveness */
+@media (max-width: 768px) {
+    .ui-layer {
+        padding: 12px 10px max(14px, env(safe-area-inset-bottom)) 10px;
+    }
+
+    .dock-wrapper {
+        width: 100%;
+        max-width: 100vw;
+        overflow: hidden;
+        padding: 0 4px;
+        justify-content: center;
+    }
+
+    .control-dock {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        max-width: 100%;
+        padding: 8px 10px;
+        gap: 6px;
+        border-radius: 20px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .control-dock::-webkit-scrollbar {
+        display: none;
+    }
+
+    .dock-btn {
+        flex-shrink: 0;
+        padding: 8px 12px;
+        font-size: 0.76rem;
+        touch-action: manipulation;
+    }
+
+    .dock-divider {
+        flex-shrink: 0;
+        height: 18px;
+    }
+
+    .dropdown-menu {
+        max-height: 240px;
+    }
+
+    /* Modal adjustments */
+    .wish-modal-box {
+        padding: 24px 18px 20px;
+        max-width: 92vw;
+        border-radius: 20px;
+    }
+
+    .wishing-title {
+        font-size: 1.55rem;
+    }
+
+    .wishing-quote {
+        font-size: 1.08rem;
+    }
+
+    .wish-presets {
+        gap: 6px;
+    }
+
+    .wish-chip {
+        padding: 6px 10px;
+        font-size: 0.72rem;
+    }
+
+    .zen-exit-pill {
+        bottom: max(16px, env(safe-area-inset-bottom));
+        right: 16px;
+        padding: 8px 14px;
+        font-size: 0.78rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .dropdown-container.open .dropdown-menu {
+        position: fixed;
+        bottom: calc(70px + env(safe-area-inset-bottom));
+        left: 50%;
+        transform: translateX(-50%);
+        width: 92vw;
+        max-width: 320px;
+        max-height: 52vh;
+    }
+}
