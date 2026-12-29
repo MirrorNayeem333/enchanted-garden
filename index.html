@@ -37,7 +37,13 @@
                 <!-- Audio Chimes -->
                 <button class="dock-btn" id="audioToggleBtn" title="Toggle gentle blooming chimes">
                     <svg viewBox="0 0 24 24"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
-                    <span class="btn-label">Sound: Off</span>
+                    <span class="btn-label">Chimes: Off</span>
+                </button>
+
+                <!-- Background Music (YouTube) -->
+                <button class="dock-btn" id="bgmToggleBtn" title="Play or pause background music">
+                    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                    <span class="btn-label">BGM: Off</span>
                 </button>
 
                 <!-- Bouquet Button -->
@@ -138,6 +144,17 @@
                 <textarea id="customMsgInput" rows="2" placeholder="Your heartfelt message here..." maxlength="160"></textarea>
                 <button class="apply-custom-btn" id="applyCustomBtn">Update Wish ✨</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Floating Background Music Player (Official YouTube Embed) -->
+    <div class="bgm-player-card" id="bgmPlayerCard" aria-hidden="true">
+        <div class="bgm-header">
+            <span class="bgm-title">🎵 Garden BGM</span>
+            <button class="bgm-close-btn" id="bgmCloseBtn" title="Hide player" aria-label="Hide player">✕</button>
+        </div>
+        <div class="bgm-frame-wrap">
+            <div id="ytBgmPlayer"></div>
         </div>
     </div>
 

@@ -11,6 +11,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const wishModalOverlay = document.getElementById('wishModalOverlay');
     const modalCloseBtn = document.getElementById('modalCloseBtn');
     const audioToggleBtn = document.getElementById('audioToggleBtn');
+    const bgmToggleBtn = document.getElementById('bgmToggleBtn');
+    const bgmPlayerCard = document.getElementById('bgmPlayerCard');
+    const bgmCloseBtn = document.getElementById('bgmCloseBtn');
     const autoBloomBtn = document.getElementById('autoBloomBtn');
     const bouquetBtn = document.getElementById('bouquetBtn');
     const clearBtn = document.getElementById('clearBtn');
@@ -155,13 +158,103 @@ document.addEventListener('DOMContentLoaded', () => {
         garden.plantFlower(e.clientX, e.clientY, currentSelectedSpecies);
     });
 
-    // Audio Toggle
+    // Audio Toggle (Procedural Chimes)
     audioToggleBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         const enabled = window.bloomAudio.toggle();
         audioToggleBtn.classList.toggle('active', enabled);
-        audioToggleBtn.querySelector('.btn-label').textContent = enabled ? 'Sound: On' : 'Sound: Off';
-        showToast(enabled ? 'Garden chimes enabled 🎵' : 'Audio muted 🔇');
+        audioToggleBtn.querySelector('.btn-label').textContent = enabled ? 'Chimes: On' : 'Chimes: Off';
+        showToast(enabled ? 'Garden chimes enabled 🎵' : 'Chimes muted 🔇');
+    });
+
+    // Background Music Controller (Official YouTube IFrame API)
+    const BGM_VIDEO_ID = 'OB20UcgcuuI';
+    let ytPlayer = null;
+    let ytApiLoading = false;
+    let bgmPlaying = false;
+    let bgmPlayRequested = false;
+
+    function updateBgmUi(playing) {
+        bgmPlaying = playing;
+        bgmToggleBtn.classList.toggle('active', playing);
+        bgmToggleBtn.querySelector('.btn-label').textContent = playing ? 'BGM: On' : 'BGM: Off';
+    }
+
+    function loadYouTubeBgm() {
+        if (ytPlayer || ytApiLoading) return;
+        ytApiLoading = true;
+
+        window.onYouTubeIframeAPIReady = () => {
+            ytPlayer = new YT.Player('ytBgmPlayer', {
+                videoId: BGM_VIDEO_ID,
+                playerVars: {
+                    autoplay: bgmPlayRequested ? 1 : 0,
+                    loop: 1,
+                    playlist: BGM_VIDEO_ID,
+                    controls: 1,
+                    rel: 0,
+                    modestbranding: 1,
+                    playsinline: 1
+                },
+                events: {
+                    onReady: (ev) => {
+                        ev.target.setVolume(45);
+                        if (bgmPlayRequested) {
+                            ev.target.playVideo();
+                            updateBgmUi(true);
+                        }
+                    },
+                    onStateChange: (ev) => {
+                        if (ev.data === YT.PlayerState.PLAYING) {
+                            updateBgmUi(true);
+                        } else if (ev.data === YT.PlayerState.PAUSED) {
+                            updateBgmUi(false);
+                        } else if (ev.data === YT.PlayerState.ENDED) {
+                            ev.target.playVideo();
+                        }
+                    },
+                    onError: () => {
+                        updateBgmUi(false);
+                        showToast('This video cannot be embedded (blocked by owner). Try another track.', 4000);
+                    }
+                }
+            });
+        };
+
+        const script = document.createElement('script');
+        script.src = 'https://www.youtube.com/iframe_api';
+        script.async = true;
+        document.head.appendChild(script);
+    }
+
+    bgmToggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!ytPlayer) {
+            bgmPlayRequested = true;
+            bgmPlayerCard.classList.add('open');
+            bgmPlayerCard.setAttribute('aria-hidden', 'false');
+            loadYouTubeBgm();
+            showToast('Loading background music... 🎵');
+            return;
+        }
+
+        if (bgmPlaying) {
+            ytPlayer.pauseVideo();
+            updateBgmUi(false);
+            showToast('Background music paused');
+        } else {
+            bgmPlayerCard.classList.add('open');
+            bgmPlayerCard.setAttribute('aria-hidden', 'false');
+            ytPlayer.playVideo();
+            updateBgmUi(true);
+            showToast('Background music playing 🎵');
+        }
+    });
+
+    bgmCloseBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        bgmPlayerCard.classList.remove('open');
+        bgmPlayerCard.setAttribute('aria-hidden', 'true');
     });
 
     // Auto-bloom Toggle
