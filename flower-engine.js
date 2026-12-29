@@ -1455,10 +1455,10 @@ class GardenEngine {
         this.gustProgress = 0;
     }
 
-    getInterpolatedAtmosphere() {
+    getInterpolatedAtmosphere(rawOverride = null) {
         const a = this.themeFrom;
         const b = this.themeTo;
-        const raw = this.themeTransitionProgress;
+        const raw = rawOverride !== null ? rawOverride : this.themeTransitionProgress;
         // Ease-in-out cubic for silky organic feel
         const t = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
 
@@ -1494,6 +1494,18 @@ class GardenEngine {
         };
     }
 
+    /**
+     * Local staggered progress for a horizontal position rx (0..1)
+     * Creates the iconic frame-by-frame time-slice wave sweeping across the sky!
+     */
+    getSliceProgress(rx) {
+        const raw = this.themeTransitionProgress;
+        if (raw >= 1) return 1;
+        const spread = 0.58; // how wide the live time-slice fan stretches across the screen
+        const p = raw * (1 + spread) - rx * spread;
+        return Math.min(1, Math.max(0, p));
+    }
+
     rgbaStr(c, alphaMult = 1) {
         return `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${(c[3] * alphaMult).toFixed(3)})`;
     }
@@ -1503,15 +1515,45 @@ class GardenEngine {
         const w = this.width;
         const h = this.height;
 
-        // Smoothly interpolated sky gradient
-        const grad = ctx.createLinearGradient(0, 0, 0, h);
-        grad.addColorStop(0, this.rgbaStr(atm.sky[0]));
-        grad.addColorStop(0.48, this.rgbaStr(atm.sky[1]));
-        grad.addColorStop(0.82, this.rgbaStr(atm.sky[2]));
-        grad.addColorStop(1, this.rgbaStr(atm.sky[3]));
+        if (this.themeTransitionProgress < 1) {
+            // Frame-by-frame vertical time-slice sky sweep (like a live day-to-night time-slice!)
+            const sliceCount = w < 600 ? 18 : 30;
+            const sliceW = Math.ceil(w / sliceCount) + 1;
+            const waveEnv = Math.sin(this.themeTransitionProgress * Math.PI);
 
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, w, h);
+            for (let i = 0; i < sliceCount; i++) {
+                const rx = i / (sliceCount - 1);
+                const sliceRaw = this.getSliceProgress(rx);
+                const sAtm = this.getInterpolatedAtmosphere(sliceRaw);
+                const x = Math.floor(i * (w / sliceCount));
+
+                const sGrad = ctx.createLinearGradient(0, 0, 0, h);
+                sGrad.addColorStop(0, this.rgbaStr(sAtm.sky[0]));
+                sGrad.addColorStop(0.48, this.rgbaStr(sAtm.sky[1]));
+                sGrad.addColorStop(0.82, this.rgbaStr(sAtm.sky[2]));
+                sGrad.addColorStop(1, this.rgbaStr(sAtm.sky[3]));
+                ctx.fillStyle = sGrad;
+                ctx.fillRect(x, 0, sliceW, h);
+
+                // Subtle painterly vertical light divider between slices during the peak of the transition
+                if (waveEnv > 0.08 && i > 0) {
+                    const edgeAlpha = waveEnv * 0.09 * Math.sin(sliceRaw * Math.PI);
+                    if (edgeAlpha > 0.004) {
+                        ctx.fillStyle = this.rgbaStr(sAtm.shimmerColor, edgeAlpha);
+                        ctx.fillRect(x, 0, 1.5, h);
+                    }
+                }
+            }
+        } else {
+            // Unified smooth sky gradient once settled
+            const grad = ctx.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, this.rgbaStr(atm.sky[0]));
+            grad.addColorStop(0.48, this.rgbaStr(atm.sky[1]));
+            grad.addColorStop(0.82, this.rgbaStr(atm.sky[2]));
+            grad.addColorStop(1, this.rgbaStr(atm.sky[3]));
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, w, h);
+        }
 
         // Living atmosphere transition: sweeping dawn/dusk horizon glow & radiating light wash
         if (this.shimmerProgress > 0.005) {
@@ -1566,20 +1608,22 @@ class GardenEngine {
             ctx.restore();
         }
 
-        // Twinkling stars with smooth fade in/out
-        if (atm.starOpacity > 0.01) {
-            ctx.save();
-            for (let i = 0; i < this.stars.length; i++) {
-                const s = this.stars[i];
-                const twinkle = 0.5 + 0.5 * Math.sin(this.time * s.twinkleSpeed + s.phase);
-                const alpha = s.alpha * twinkle * atm.starOpacity;
-                ctx.fillStyle = `rgba(255, 248, 240, ${alpha.toFixed(3)})`;
-                ctx.beginPath();
-                ctx.arc(s.rx * w, s.ry * h, s.size, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            ctx.restore();
+        // Twinkling stars waking up / fading per horizontal time-slice!
+        ctx.save();
+        for (let i = 0; i < this.stars.length; i++) {
+            const s = this.stars[i];
+            const localStarOpacity = this.themeTransitionProgress < 1
+                ? this.getInterpolatedAtmosphere(this.getSliceProgress(s.rx)).starOpacity
+                : atm.starOpacity;
+            if (localStarOpacity <= 0.01) continue;
+            const twinkle = 0.5 + 0.5 * Math.sin(this.time * s.twinkleSpeed + s.phase);
+            const alpha = s.alpha * twinkle * localStarOpacity;
+            ctx.fillStyle = `rgba(255, 248, 240, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(s.rx * w, s.ry * h, s.size, 0, Math.PI * 2);
+            ctx.fill();
         }
+        ctx.restore();
 
         // Moon with graceful vertical arc & smooth crescent morph
         if (atm.moonOpacity > 0.01) {
@@ -1718,7 +1762,12 @@ class GardenEngine {
             const b = this.grassBlades[i];
             const bx = b.rx * w;
             const sway = Math.sin(this.time * 0.02 + b.phase) * (5 + this.windStrength * 7);
-            ctx.strokeStyle = b.tint > 0.5 ? c1 : c2;
+            if (this.themeTransitionProgress < 1) {
+                const bAtm = this.getInterpolatedAtmosphere(this.getSliceProgress(b.rx));
+                ctx.strokeStyle = b.tint > 0.5 ? this.rgbaStr(bAtm.grass[0]) : this.rgbaStr(bAtm.grass[1]);
+            } else {
+                ctx.strokeStyle = b.tint > 0.5 ? c1 : c2;
+            }
             ctx.lineWidth = b.width;
             ctx.beginPath();
             ctx.moveTo(bx, h + 4);
@@ -1799,16 +1848,19 @@ class GardenEngine {
 
             this.drawAtmosphericBackground(atm);
 
-            // Smoothly fade fireflies in/out across atmospheres
-            if (atm.fireflyOpacity > 0.01) {
-                this.ctx.save();
-                this.ctx.globalAlpha = atm.fireflyOpacity;
-                for (let i = 0; i < this.fireflies.length; i++) {
-                    const f = this.fireflies[i];
-                    f.update(this.width, this.height);
+            // Smoothly fade fireflies in/out per horizontal time-slice
+            for (let i = 0; i < this.fireflies.length; i++) {
+                const f = this.fireflies[i];
+                f.update(this.width, this.height);
+                const localAlpha = this.themeTransitionProgress < 1
+                    ? this.getInterpolatedAtmosphere(this.getSliceProgress(f.x / Math.max(1, this.width))).fireflyOpacity
+                    : atm.fireflyOpacity;
+                if (localAlpha > 0.01) {
+                    this.ctx.save();
+                    this.ctx.globalAlpha = localAlpha;
                     f.draw(this.ctx);
+                    this.ctx.restore();
                 }
-                this.ctx.restore();
             }
 
             // Update flowers & prune dead ones
