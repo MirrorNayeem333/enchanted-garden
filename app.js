@@ -167,12 +167,11 @@ document.addEventListener('DOMContentLoaded', () => {
         showToast(enabled ? 'Garden chimes enabled 🎵' : 'Chimes muted 🔇');
     });
 
-    // Background Music Controller (Official YouTube IFrame API)
+    // Background Music Controller (Direct Official YouTube Embed + postMessage API)
     const BGM_VIDEO_ID = 'OB20UcgcuuI';
-    let ytPlayer = null;
-    let ytApiLoading = false;
+    const ytBgmWrap = document.getElementById('ytBgmWrap');
+    let bgmIframe = null;
     let bgmPlaying = false;
-    let bgmPlayRequested = false;
 
     function updateBgmUi(playing) {
         bgmPlaying = playing;
@@ -180,72 +179,48 @@ document.addEventListener('DOMContentLoaded', () => {
         bgmToggleBtn.querySelector('.btn-label').textContent = playing ? 'BGM: On' : 'BGM: Off';
     }
 
-    function loadYouTubeBgm() {
-        if (ytPlayer || ytApiLoading) return;
-        ytApiLoading = true;
+    function sendYtCommand(func, args = []) {
+        if (!bgmIframe || !bgmIframe.contentWindow) return;
+        bgmIframe.contentWindow.postMessage(
+            JSON.stringify({ event: 'command', func, args }),
+            'https://www.youtube.com'
+        );
+    }
 
-        window.onYouTubeIframeAPIReady = () => {
-            ytPlayer = new YT.Player('ytBgmPlayer', {
-                videoId: BGM_VIDEO_ID,
-                playerVars: {
-                    autoplay: bgmPlayRequested ? 1 : 0,
-                    loop: 1,
-                    playlist: BGM_VIDEO_ID,
-                    controls: 1,
-                    rel: 0,
-                    modestbranding: 1,
-                    playsinline: 1
-                },
-                events: {
-                    onReady: (ev) => {
-                        ev.target.setVolume(45);
-                        if (bgmPlayRequested) {
-                            ev.target.playVideo();
-                            updateBgmUi(true);
-                        }
-                    },
-                    onStateChange: (ev) => {
-                        if (ev.data === YT.PlayerState.PLAYING) {
-                            updateBgmUi(true);
-                        } else if (ev.data === YT.PlayerState.PAUSED) {
-                            updateBgmUi(false);
-                        } else if (ev.data === YT.PlayerState.ENDED) {
-                            ev.target.playVideo();
-                        }
-                    },
-                    onError: () => {
-                        updateBgmUi(false);
-                        showToast('This video cannot be embedded (blocked by owner). Try another track.', 4000);
-                    }
-                }
-            });
-        };
-
-        const script = document.createElement('script');
-        script.src = 'https://www.youtube.com/iframe_api';
-        script.async = true;
-        document.head.appendChild(script);
+    function createBgmIframe() {
+        const iframe = document.createElement('iframe');
+        const origin = encodeURIComponent(window.location.origin);
+        iframe.src = `https://www.youtube.com/embed/${BGM_VIDEO_ID}?autoplay=1&loop=1&playlist=${BGM_VIDEO_ID}&enablejsapi=1&playsinline=1&rel=0&controls=1&origin=${origin}`;
+        iframe.title = 'Jaan Wandiyo (OST) - Rauhan Malik';
+        iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+        iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        iframe.setAttribute('allowfullscreen', '');
+        iframe.addEventListener('load', () => {
+            setTimeout(() => sendYtCommand('setVolume', [50]), 400);
+        });
+        ytBgmWrap.appendChild(iframe);
+        return iframe;
     }
 
     bgmToggleBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (!ytPlayer) {
-            bgmPlayRequested = true;
+        if (!bgmIframe) {
             bgmPlayerCard.classList.add('open');
             bgmPlayerCard.setAttribute('aria-hidden', 'false');
-            loadYouTubeBgm();
-            showToast('Loading background music... 🎵');
+            bgmIframe = createBgmIframe();
+            updateBgmUi(true);
+            showToast('Playing: Jaan Wandiyo (OST) 🎵');
             return;
         }
 
         if (bgmPlaying) {
-            ytPlayer.pauseVideo();
+            sendYtCommand('pauseVideo');
             updateBgmUi(false);
             showToast('Background music paused');
         } else {
             bgmPlayerCard.classList.add('open');
             bgmPlayerCard.setAttribute('aria-hidden', 'false');
-            ytPlayer.playVideo();
+            sendYtCommand('playVideo');
             updateBgmUi(true);
             showToast('Background music playing 🎵');
         }
