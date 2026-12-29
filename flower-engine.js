@@ -1102,12 +1102,59 @@ class GardenEngine {
         this.lastAutoBloomTime = 0;
         this.autoBloomInterval = 2500;
         this.maxFlowers = 36; // Supports lush, full-screen panoramic bouquets
+        this.bouquetTimers = [];
 
         this.theme = 'twilight';
 
         this.initCanvasSize();
+        this.initSkyDetails();
         this.initAmbientParticles();
         this.startLoop();
+    }
+
+    initSkyDetails() {
+        // Twinkling starfield
+        this.stars = [];
+        for (let i = 0; i < 95; i++) {
+            this.stars.push({
+                rx: Math.random(),
+                ry: Math.random() * 0.72,
+                size: 0.6 + Math.random() * 1.7,
+                twinkleSpeed: 0.015 + Math.random() * 0.03,
+                phase: Math.random() * Math.PI * 2,
+                alpha: 0.35 + Math.random() * 0.65
+            });
+        }
+
+        // Soft drifting clouds for sunny & sunset skies
+        this.clouds = [];
+        for (let i = 0; i < 5; i++) {
+            this.clouds.push({
+                rx: Math.random(),
+                ry: 0.1 + Math.random() * 0.28,
+                scale: 0.7 + Math.random() * 0.85,
+                speed: 0.00004 + Math.random() * 0.00006,
+                opacity: 0.18 + Math.random() * 0.22
+            });
+        }
+
+        // Occasional shooting star (night themes)
+        this.shootingStar = null;
+        this.nextShootingStarTime = 4500 + Math.random() * 5000;
+
+        // Swaying foreground grass tufts for grounded meadow depth
+        this.grassBlades = [];
+        const bladeCount = 64;
+        for (let i = 0; i < bladeCount; i++) {
+            this.grassBlades.push({
+                rx: i / bladeCount + (Math.random() - 0.5) * 0.018,
+                height: 22 + Math.random() * 44,
+                curve: (Math.random() - 0.5) * 20,
+                phase: Math.random() * Math.PI * 2,
+                width: 1.5 + Math.random() * 2.2,
+                tint: Math.random()
+            });
+        }
     }
 
     initCanvasSize() {
@@ -1222,13 +1269,16 @@ class GardenEngine {
             // Cascading blooming wave spreading outward from center
             const waveDelay = Math.abs(colRatio - 0.5) * 1100 + (Math.random() * 180);
 
-            setTimeout(() => {
+            const timerId = setTimeout(() => {
                 this.plantFlower(targetX, targetY, species, scale);
             }, waveDelay);
+            this.bouquetTimers.push(timerId);
         }
     }
 
     clearGarden() {
+        this.bouquetTimers.forEach(id => clearTimeout(id));
+        this.bouquetTimers = [];
         this.flowers = [];
         this.pollenParticles = [];
     }
@@ -1268,18 +1318,224 @@ class GardenEngine {
 
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
+
+        // Twinkling stars (night & twilight themes)
+        if (this.theme !== 'sunny') {
+            const starOpacityMult = this.theme === 'sunset' ? 0.45 : (this.theme === 'midnight' ? 1.0 : 0.8);
+            ctx.save();
+            for (let i = 0; i < this.stars.length; i++) {
+                const s = this.stars[i];
+                const twinkle = 0.5 + 0.5 * Math.sin(this.time * s.twinkleSpeed + s.phase);
+                const alpha = s.alpha * twinkle * starOpacityMult;
+                ctx.fillStyle = `rgba(255, 248, 240, ${alpha.toFixed(3)})`;
+                ctx.beginPath();
+                ctx.arc(s.rx * w, s.ry * h, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        // Moon / Sun celestial orb with soft atmospheric halo
+        ctx.save();
+        if (this.theme === 'twilight' || this.theme === 'midnight') {
+            const mx = w * 0.80;
+            const my = h * 0.18;
+            const mr = Math.min(w, h) * 0.048;
+
+            const halo = ctx.createRadialGradient(mx, my, mr * 0.3, mx, my, mr * 4.5);
+            if (this.theme === 'midnight') {
+                halo.addColorStop(0, 'rgba(220, 235, 255, 0.32)');
+                halo.addColorStop(0.35, 'rgba(140, 175, 235, 0.12)');
+                halo.addColorStop(1, 'rgba(140, 175, 235, 0)');
+            } else {
+                halo.addColorStop(0, 'rgba(255, 228, 245, 0.28)');
+                halo.addColorStop(0.35, 'rgba(210, 150, 235, 0.10)');
+                halo.addColorStop(1, 'rgba(210, 150, 235, 0)');
+            }
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(mx, my, mr * 4.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = this.theme === 'midnight' ? '#f1f5ff' : '#fff4fa';
+            ctx.beginPath();
+            ctx.arc(mx, my, mr, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Delicate crescent shadow for twilight
+            if (this.theme === 'twilight') {
+                ctx.fillStyle = '#150e28';
+                ctx.beginPath();
+                ctx.arc(mx + mr * 0.34, my - mr * 0.14, mr * 0.86, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        } else if (this.theme === 'sunset') {
+            const sx = w * 0.5;
+            const sy = h * 0.72;
+            const sr = Math.min(w, h) * 0.11;
+            const sunHalo = ctx.createRadialGradient(sx, sy, sr * 0.2, sx, sy, sr * 3.6);
+            sunHalo.addColorStop(0, 'rgba(255, 230, 165, 0.65)');
+            sunHalo.addColorStop(0.35, 'rgba(255, 145, 100, 0.28)');
+            sunHalo.addColorStop(1, 'rgba(255, 145, 100, 0)');
+            ctx.fillStyle = sunHalo;
+            ctx.beginPath();
+            ctx.arc(sx, sy, sr * 3.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffe5b4';
+            ctx.beginPath();
+            ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (this.theme === 'sunny') {
+            const sx = w * 0.78;
+            const sy = h * 0.16;
+            const sr = Math.min(w, h) * 0.055;
+            const sunHalo = ctx.createRadialGradient(sx, sy, sr * 0.3, sx, sy, sr * 4.2);
+            sunHalo.addColorStop(0, 'rgba(255, 248, 200, 0.75)');
+            sunHalo.addColorStop(0.4, 'rgba(255, 235, 160, 0.22)');
+            sunHalo.addColorStop(1, 'rgba(255, 235, 160, 0)');
+            ctx.fillStyle = sunHalo;
+            ctx.beginPath();
+            ctx.arc(sx, sy, sr * 4.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fff9d6';
+            ctx.beginPath();
+            ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+
+        // Soft drifting clouds (sunny & sunset)
+        if (this.theme === 'sunny' || this.theme === 'sunset') {
+            ctx.save();
+            for (let i = 0; i < this.clouds.length; i++) {
+                const c = this.clouds[i];
+                c.rx += c.speed;
+                if (c.rx > 1.25) c.rx = -0.25;
+                const cx = c.rx * w;
+                const cy = c.ry * h;
+                const r = 34 * c.scale;
+                ctx.fillStyle = this.theme === 'sunny'
+                    ? `rgba(255, 255, 255, ${c.opacity * 2.2})`
+                    : `rgba(255, 190, 165, ${c.opacity * 0.9})`;
+                ctx.beginPath();
+                ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                ctx.arc(cx + r * 0.85, cy - r * 0.22, r * 0.78, 0, Math.PI * 2);
+                ctx.arc(cx + r * 1.6, cy + r * 0.05, r * 0.68, 0, Math.PI * 2);
+                ctx.arc(cx - r * 0.75, cy + r * 0.08, r * 0.62, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        // Occasional shooting star on night themes
+        if (this.shootingStar) {
+            const ss = this.shootingStar;
+            ss.x += ss.vx;
+            ss.y += ss.vy;
+            ss.life -= 0.025;
+            if (ss.life <= 0) {
+                this.shootingStar = null;
+            } else {
+                const tailGrad = ctx.createLinearGradient(ss.x, ss.y, ss.x - ss.vx * 12, ss.y - ss.vy * 12);
+                tailGrad.addColorStop(0, `rgba(255, 255, 255, ${ss.life})`);
+                tailGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.strokeStyle = tailGrad;
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(ss.x, ss.y);
+                ctx.lineTo(ss.x - ss.vx * 12, ss.y - ss.vy * 12);
+                ctx.stroke();
+            }
+        }
+
+        // Distant layered rolling meadow hills
+        const hillColors = {
+            twilight: ['rgba(30, 16, 48, 0.7)', 'rgba(20, 11, 34, 0.92)'],
+            sunset:   ['rgba(82, 27, 56, 0.7)', 'rgba(42, 16, 36, 0.92)'],
+            midnight: ['rgba(12, 20, 44, 0.78)', 'rgba(7, 12, 28, 0.95)'],
+            sunny:    ['rgba(116, 198, 157, 0.72)', 'rgba(64, 145, 108, 0.88)']
+        }[this.theme] || ['rgba(30, 16, 48, 0.7)', 'rgba(20, 11, 34, 0.92)'];
+
+        // Back hill
+        ctx.fillStyle = hillColors[0];
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.lineTo(0, h * 0.82);
+        ctx.quadraticCurveTo(w * 0.25, h * 0.74, w * 0.52, h * 0.81);
+        ctx.quadraticCurveTo(w * 0.78, h * 0.87, w, h * 0.78);
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Front hill
+        ctx.fillStyle = hillColors[1];
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.lineTo(0, h * 0.89);
+        ctx.quadraticCurveTo(w * 0.30, h * 0.84, w * 0.58, h * 0.90);
+        ctx.quadraticCurveTo(w * 0.82, h * 0.95, w, h * 0.87);
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    drawForegroundGrass() {
+        const ctx = this.ctx;
+        const w = this.width;
+        const h = this.height;
+        const grassColors = {
+            twilight: ['rgba(36, 20, 56, 0.9)', 'rgba(54, 34, 72, 0.85)'],
+            sunset:   ['rgba(52, 20, 42, 0.9)', 'rgba(84, 34, 52, 0.82)'],
+            midnight: ['rgba(12, 24, 42, 0.92)', 'rgba(22, 42, 58, 0.85)'],
+            sunny:    ['rgba(45, 106, 79, 0.88)', 'rgba(64, 145, 108, 0.85)']
+        }[this.theme] || ['rgba(36, 20, 56, 0.9)', 'rgba(54, 34, 72, 0.85)'];
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < this.grassBlades.length; i++) {
+            const b = this.grassBlades[i];
+            const bx = b.rx * w;
+            const sway = Math.sin(this.time * 0.02 + b.phase) * (5 + this.windStrength * 7);
+            ctx.strokeStyle = b.tint > 0.5 ? grassColors[0] : grassColors[1];
+            ctx.lineWidth = b.width;
+            ctx.beginPath();
+            ctx.moveTo(bx, h + 4);
+            ctx.quadraticCurveTo(bx + b.curve * 0.5 + sway * 0.4, h - b.height * 0.55, bx + b.curve + sway, h - b.height);
+            ctx.stroke();
+        }
+        ctx.restore();
     }
 
     startLoop() {
         const loop = (timestamp) => {
             this.time += 1;
 
-            if (this.autoBloomActive && timestamp - this.lastAutoBloomTime > this.autoBloomInterval) {
+            if (this.autoBloomActive) {
+                if (this.lastAutoBloomTime === 0) {
+                    this.lastAutoBloomTime = timestamp;
+                } else if (timestamp - this.lastAutoBloomTime > this.autoBloomInterval) {
+                    this.lastAutoBloomTime = timestamp;
+                    // Balanced auto-bloom spreading across the entire screen
+                    const rx = this.width * (0.05 + Math.random() * 0.90);
+                    const ry = this.height * (0.28 + Math.random() * 0.46);
+                    this.plantFlower(rx, ry);
+                }
+            } else {
                 this.lastAutoBloomTime = timestamp;
-                // Balanced auto-bloom spreading across the entire screen
-                const rx = this.width * (0.05 + Math.random() * 0.90);
-                const ry = this.height * (0.28 + Math.random() * 0.46);
-                this.plantFlower(rx, ry);
+            }
+
+            // Trigger occasional shooting star on night themes
+            if ((this.theme === 'twilight' || this.theme === 'midnight') && !this.shootingStar && timestamp > this.nextShootingStarTime) {
+                this.nextShootingStarTime = timestamp + 7000 + Math.random() * 8000;
+                this.shootingStar = {
+                    x: this.width * (0.2 + Math.random() * 0.65),
+                    y: this.height * (0.04 + Math.random() * 0.22),
+                    vx: 7 + Math.random() * 4,
+                    vy: 2.5 + Math.random() * 2,
+                    life: 1.0
+                };
             }
 
             this.windStrength = (Math.sin(this.time * 0.015) + 1.0) * 0.5;
@@ -1294,6 +1550,7 @@ class GardenEngine {
                 }
             }
 
+            // Update flowers & prune dead ones
             for (let i = this.flowers.length - 1; i >= 0; i--) {
                 const flw = this.flowers[i];
                 flw.update(
@@ -1309,9 +1566,13 @@ class GardenEngine {
 
                 if (flw.isDead) {
                     this.flowers.splice(i, 1);
-                } else {
-                    flw.draw(this.ctx);
                 }
+            }
+
+            // Sort by depth (targetY) so foreground flowers naturally overlap background ones
+            const sortedFlowers = this.flowers.slice().sort((a, b) => a.targetY - b.targetY);
+            for (let i = 0; i < sortedFlowers.length; i++) {
+                sortedFlowers[i].draw(this.ctx);
             }
 
             for (let i = this.pollenParticles.length - 1; i >= 0; i--) {
@@ -1328,6 +1589,8 @@ class GardenEngine {
                 p.update(this.time, this.windStrength);
                 p.draw(this.ctx);
             }
+
+            this.drawForegroundGrass();
 
             requestAnimationFrame(loop);
         };

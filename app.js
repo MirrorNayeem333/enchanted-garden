@@ -61,12 +61,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     ];
 
+    let toastTimer = null;
     function showToast(message, duration = 2500) {
         if (!toastNotice) return;
+        if (toastTimer) clearTimeout(toastTimer);
         toastNotice.textContent = message;
         toastNotice.classList.add('show');
-        setTimeout(() => {
+        toastTimer = setTimeout(() => {
             toastNotice.classList.remove('show');
+            toastTimer = null;
         }, duration);
     }
 
@@ -239,7 +242,7 @@ document.addEventListener('DOMContentLoaded', () => {
             speciesOptions.forEach(o => o.classList.remove('active'));
             opt.classList.add('active');
             currentSelectedSpecies = (spec === 'all') ? null : spec;
-            speciesBtn.querySelector('.btn-label').textContent = opt.textContent.trim();
+            speciesBtn.querySelector('.btn-label').textContent = opt.getAttribute('data-short') || opt.textContent.trim();
             speciesDropdownContainer.classList.remove('open');
             showToast(`Next flora: ${opt.textContent.trim()} 🌺`);
         });
@@ -274,32 +277,85 @@ document.addEventListener('DOMContentLoaded', () => {
         exp.height = h;
         const ctx = exp.getContext('2d');
 
-        ctx.drawImage(gardenInst.canvas, 0, 0, w, h);
+        // Cover-fit canvas draw so card is never squished on mobile or ultrawide screens
+        const src = gardenInst.canvas;
+        const srcRatio = src.width / src.height;
+        const dstRatio = w / h;
+        let sx = 0, sy = 0, sw = src.width, sh = src.height;
+        if (srcRatio > dstRatio) {
+            sw = src.height * dstRatio;
+            sx = (src.width - sw) / 2;
+        } else {
+            sh = src.width / dstRatio;
+            sy = (src.height - sh) / 2;
+        }
+        ctx.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
 
-        // Frame
-        ctx.strokeStyle = 'rgba(255, 215, 0, 0.7)';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(30, 30, w - 60, h - 60);
+        // Soft decorative double frame
+        ctx.strokeStyle = 'rgba(255, 215, 130, 0.72)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(28, 28, w - 56, h - 56);
+        ctx.strokeStyle = 'rgba(255, 182, 193, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(38, 38, w - 76, h - 76);
 
-        // Top Banner for wish
-        ctx.fillStyle = 'rgba(16, 10, 26, 0.75)';
-        ctx.roundRect((w - 800) / 2, 70, 800, 180, 18);
+        // Helper for word-wrapping long wishes
+        function wrapText(text, maxWidth, font) {
+            ctx.font = font;
+            const words = text.split(' ');
+            const lines = [];
+            let line = '';
+            for (const word of words) {
+                const test = line ? `${line} ${word}` : word;
+                if (ctx.measureText(test).width > maxWidth && line) {
+                    lines.push(line);
+                    line = word;
+                } else {
+                    line = test;
+                }
+            }
+            if (line) lines.push(line);
+            return lines;
+        }
+
+        const boxW = 860;
+        const boxX = (w - boxW) / 2;
+        const boxY = 64;
+        const quoteFont = 'italic 26px "Cormorant Garamond", Georgia, serif';
+        const wrappedLines = wrapText(quoteText, boxW - 100, quoteFont);
+        const lineHeight = 36;
+        const boxH = Math.max(178, 128 + wrappedLines.length * lineHeight);
+
+        // Top banner card
+        ctx.fillStyle = 'rgba(16, 10, 26, 0.78)';
+        ctx.beginPath();
+        if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(boxX, boxY, boxW, boxH, 20);
+        } else {
+            ctx.rect(boxX, boxY, boxW, boxH);
+        }
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 182, 193, 0.4)';
+        ctx.strokeStyle = 'rgba(255, 182, 193, 0.45)';
         ctx.lineWidth = 1.5;
         ctx.stroke();
 
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(255, 215, 130, 0.85)';
+        ctx.font = '18px Georgia, serif';
+        ctx.fillText('✦  ❀  ✦', w / 2, boxY + 34);
+
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 40px "Playfair Display", Georgia, serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(titleText, w / 2, 135);
+        ctx.fillText(titleText, w / 2, boxY + 84);
 
         ctx.fillStyle = '#ffd1dc';
-        ctx.font = 'italic 24px "Cormorant Garamond", Georgia, serif';
-        ctx.fillText(quoteText, w / 2, 195);
+        ctx.font = quoteFont;
+        wrappedLines.forEach((ln, idx) => {
+            ctx.fillText(ln, w / 2, boxY + 128 + idx * lineHeight);
+        });
 
         const link = document.createElement('a');
-        link.download = `flower-wishing-card-${Date.now()}.png`;
+        link.download = `enchanted-garden-card-${Date.now()}.png`;
         link.href = exp.toDataURL('image/png');
         link.click();
     }
