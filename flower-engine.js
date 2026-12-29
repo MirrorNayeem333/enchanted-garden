@@ -1430,11 +1430,12 @@ class GardenEngine {
         this.theme = themeName;
         this.themeTo = ATMOSPHERE_PRESETS[themeName];
         this.themeTransitionStart = performance.now();
-        this.themeTransitionDuration = 1600; // silky 1.6s cinematic transition
+        this.themeTransitionDuration = 2600; // cinematic 2.6s living light shift
         this.themeTransitionProgress = 0;
 
-        // Subtle shimmer burst of drifting light during atmosphere shift
+        // Trigger living shimmer sweep & gentle meadow breeze gust
         this.shimmerProgress = 1.0;
+        this.gustProgress = 1.0;
 
         // Keep browser theme-color meta synced on mobile
         const meta = document.querySelector('meta[name="theme-color"]');
@@ -1448,9 +1449,10 @@ class GardenEngine {
         this.themeFrom = JSON.parse(JSON.stringify(base));
         this.themeTo = JSON.parse(JSON.stringify(base));
         this.themeTransitionStart = 0;
-        this.themeTransitionDuration = 1600;
+        this.themeTransitionDuration = 2600;
         this.themeTransitionProgress = 1;
         this.shimmerProgress = 0;
+        this.gustProgress = 0;
     }
 
     getInterpolatedAtmosphere() {
@@ -1511,16 +1513,57 @@ class GardenEngine {
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        // Soft atmospheric shimmer wave while transitioning between skies
+        // Living atmosphere transition: sweeping dawn/dusk horizon glow & radiating light wash
         if (this.shimmerProgress > 0.005) {
             const p = this.shimmerProgress;
-            const waveAlpha = Math.sin(p * Math.PI) * 0.22;
-            const waveY = h * (0.2 + (1 - p) * 0.5);
-            const shimmerGrad = ctx.createRadialGradient(w * 0.5, waveY, 20, w * 0.5, waveY, Math.max(w, h) * 0.72);
-            shimmerGrad.addColorStop(0, this.rgbaStr(atm.shimmerColor, waveAlpha));
-            shimmerGrad.addColorStop(1, this.rgbaStr(atm.shimmerColor, 0));
-            ctx.fillStyle = shimmerGrad;
+            const envelope = Math.sin(p * Math.PI); // peaks smoothly at midpoint of shift
+
+            // Wide luminous horizon band pouring light across the ridge
+            const horizonY = h * (0.78 - (1 - p) * 0.14);
+            const bandGrad = ctx.createLinearGradient(0, horizonY - h * 0.42, 0, h);
+            bandGrad.addColorStop(0, this.rgbaStr(atm.shimmerColor, 0));
+            bandGrad.addColorStop(0.55, this.rgbaStr(atm.shimmerColor, envelope * 0.30));
+            bandGrad.addColorStop(1, this.rgbaStr(atm.shimmerColor, envelope * 0.08));
+            ctx.fillStyle = bandGrad;
             ctx.fillRect(0, 0, w, h);
+
+            // Sweeping diagonal light veil from left to right across the meadow
+            const veilX = w * (1.2 - p * 1.4);
+            const veilGrad = ctx.createRadialGradient(veilX, h * 0.38, 20, veilX, h * 0.38, Math.max(w, h) * 0.65);
+            veilGrad.addColorStop(0, this.rgbaStr(atm.shimmerColor, envelope * 0.24));
+            veilGrad.addColorStop(1, this.rgbaStr(atm.shimmerColor, 0));
+            ctx.fillStyle = veilGrad;
+            ctx.fillRect(0, 0, w, h);
+        }
+
+        // Dynamic crepuscular light shafts (sunbeams / moonbeams) sweeping softly across the sky
+        const beamSource = atm.sunOpacity > atm.moonOpacity
+            ? { x: w * atm.sunX, y: h * atm.sunY, strength: atm.sunOpacity, color: atm.sunHaloInner }
+            : { x: w * 0.80, y: h * atm.moonY, strength: atm.moonOpacity * 0.55, color: atm.moonHalo };
+
+        if (beamSource.strength > 0.04) {
+            ctx.save();
+            ctx.translate(beamSource.x, beamSource.y);
+            const rayBoost = 1 + Math.sin(this.shimmerProgress * Math.PI) * 1.4;
+            const rayCount = 7;
+            const maxLen = Math.max(w, h) * 1.15;
+            for (let i = 0; i < rayCount; i++) {
+                const angle = 0.45 + i * 0.36 + Math.sin(this.time * 0.006 + i * 1.1) * 0.08;
+                const spread = 0.095 + Math.sin(this.time * 0.009 + i) * 0.025;
+                const alpha = (0.045 + 0.025 * Math.sin(this.time * 0.012 + i * 1.7)) * beamSource.strength * rayBoost;
+                const rayGrad = ctx.createLinearGradient(0, 0, Math.cos(angle) * maxLen, Math.sin(angle) * maxLen);
+                rayGrad.addColorStop(0, this.rgbaStr(beamSource.color, Math.min(0.24, alpha)));
+                rayGrad.addColorStop(0.6, this.rgbaStr(beamSource.color, Math.min(0.08, alpha * 0.35)));
+                rayGrad.addColorStop(1, this.rgbaStr(beamSource.color, 0));
+                ctx.fillStyle = rayGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(Math.cos(angle - spread) * maxLen, Math.sin(angle - spread) * maxLen);
+                ctx.lineTo(Math.cos(angle + spread) * maxLen, Math.sin(angle + spread) * maxLen);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
         }
 
         // Twinkling stars with smooth fade in/out
@@ -1685,6 +1728,28 @@ class GardenEngine {
         ctx.restore();
     }
 
+    drawAmbientLightWash(atm) {
+        const ctx = this.ctx;
+        const w = this.width;
+        const h = this.height;
+        const env = Math.sin(this.shimmerProgress * Math.PI);
+
+        // Subtle atmospheric color wash so flowers visibly catch the shifting light
+        const originX = atm.sunOpacity > atm.moonOpacity ? w * atm.sunX : w * 0.80;
+        const originY = atm.sunOpacity > atm.moonOpacity ? h * atm.sunY : h * atm.moonY;
+        const wash = ctx.createRadialGradient(originX, originY, 30, originX, originY, Math.max(w, h) * 0.95);
+        const baseTint = atm.sunOpacity > atm.moonOpacity ? atm.sunHaloOuter : atm.moonHalo;
+        wash.addColorStop(0, this.rgbaStr(baseTint, 0.14 + env * 0.18));
+        wash.addColorStop(0.55, this.rgbaStr(atm.shimmerColor, 0.03 + env * 0.09));
+        wash.addColorStop(1, this.rgbaStr(atm.shimmerColor, 0));
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.fillStyle = wash;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+    }
+
     startLoop() {
         const loop = (timestamp) => {
             this.time += 1;
@@ -1695,7 +1760,10 @@ class GardenEngine {
                 this.themeTransitionProgress = Math.min(1, Math.max(0, elapsed / this.themeTransitionDuration));
             }
             if (this.shimmerProgress > 0) {
-                this.shimmerProgress = Math.max(0, this.shimmerProgress - 0.014);
+                this.shimmerProgress = Math.max(0, this.shimmerProgress - 0.0065);
+            }
+            if (this.gustProgress > 0) {
+                this.gustProgress = Math.max(0, this.gustProgress - 0.008);
             }
             const atm = this.getInterpolatedAtmosphere();
 
@@ -1725,7 +1793,9 @@ class GardenEngine {
                 };
             }
 
-            this.windStrength = (Math.sin(this.time * 0.015) + 1.0) * 0.5;
+            // Gentle breathing wind + living gust swell during atmosphere transitions
+            const transitionGust = Math.sin(this.gustProgress * Math.PI) * 0.85;
+            this.windStrength = (Math.sin(this.time * 0.015) + 1.0) * 0.5 + transitionGust;
 
             this.drawAtmosphericBackground(atm);
 
@@ -1782,6 +1852,7 @@ class GardenEngine {
             }
 
             this.drawForegroundGrass(atm);
+            this.drawAmbientLightWash(atm);
 
             requestAnimationFrame(loop);
         };
